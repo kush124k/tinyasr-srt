@@ -25,6 +25,8 @@ struct Args {
     clean: bool,
     overwrite: bool,
     lang: Option<String>,
+    glossary: Option<PathBuf>,
+    no_context: bool,
     model_dir: PathBuf,
     threads: usize,
     beam: usize,
@@ -53,6 +55,8 @@ OPTIONS:
   --overwrite               Re-generate .srt even if it already exists
   --pause                   Wait for Enter before closing (useful for Explorer menu)
   --lang <code|auto>        Language code (default: auto via TinyLID, fallback en)
+  --glossary <path>         Text file of hotwords/names (one per line) for biasing
+  --no-context              Disable automatic hotword biasing from filename/title
   --model-dir <dir>         Cache directory for TinyASR models
   --threads <n>             Worker threads for inference (default: min(4, cpu count))
   --beam <n>                Beam width for full-context pass (default: {DEFAULT_BEAM}, 1=greedy)
@@ -134,6 +138,8 @@ fn parse_args() -> Result<Args, String> {
     let mut clean = false;
     let mut overwrite = false;
     let mut lang: Option<String> = None;
+    let mut glossary: Option<PathBuf> = None;
+    let mut no_context = false;
     let mut model_dir = models::default_model_dir();
     let default_threads = std::thread::available_parallelism()
         .map(|n| n.get().min(4))
@@ -161,6 +167,11 @@ fn parse_args() -> Result<Args, String> {
                 i += 1;
                 lang = Some(raw.get(i).ok_or("missing value for --lang")?.clone());
             }
+            "--glossary" => {
+                i += 1;
+                glossary = Some(PathBuf::from(raw.get(i).ok_or("missing value for --glossary")?));
+            }
+            "--no-context" => no_context = true,
             "--model-dir" => {
                 i += 1;
                 model_dir = PathBuf::from(raw.get(i).ok_or("missing value for --model-dir")?);
@@ -214,6 +225,8 @@ fn parse_args() -> Result<Args, String> {
         clean,
         overwrite,
         lang,
+        glossary,
+        no_context,
         model_dir,
         threads,
         beam,
@@ -360,6 +373,64 @@ fn default_output_path(input: &Path) -> PathBuf {
     parent.join(name)
 }
 
+fn title_from_filename(input: &Path) -> String {
+    let raw = input.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let cleaned: String = raw
+        .chars()
+        .map(|c| match c {
+            '_' | '.' | '-' | '[' | ']' | '(' | ')' | '{' | '}' => ' ',
+            other => other,
+        })
+        .collect();
+    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn load_glossary(path: &Path) -> Result<Vec<String>, String> {
+    let text = fs::read_to_string(path)
+        .map_err(|e| format!("failed to read glossary {}: {e}", path.display()))?;
+    Ok(text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(ToOwned::to_owned)
+        .collect())
+}
+
+fn apply_context_biasing(tx: &mut Transcription<'_>, input: &Path, args: &Args) -> Result<(), String> {
+    if args.no_context && args.glossary.is_none() {
+        return Ok(());
+    }
+
+    let title = if args.no_context {
+        String::new()
+    } else {
+        title_from_filename(input)
+    };
+
+    if let Some(ref glossary_path) = args.glossary {
+        let mut phrases = load_glossary(glossary_path)?;
+        if !title.is_empty() {
+            for tok in title.split_whitespace() {
+                if tok.chars().count() >= 2
+                    && tok.chars().next().is_some_and(|c| c.is_uppercase())
+                    && !phrases.iter().any(|p| p.eq_ignore_ascii_case(tok))
+                {
+                    phrases.push(tok.to_string());
+                }
+            }
+        }
+        if !phrases.is_empty() {
+            let refs: Vec<&str> = phrases.iter().map(String::as_str).collect();
+            tx.set_context_phrases(&refs, 0.0);
+            eprintln!("[context] Biased {} hotword phrase(s) from glossary + title.", refs.len());
+        }
+    } else if !title.is_empty() {
+        tx.set_context(&[(title.as_str(), 2.0)], 0.0);
+        eprintln!("[context] Biased from filename: \"{title}\"");
+    }
+    Ok(())
+}
+
 fn process_file(
     input: &Path,
     output_path: &Path,
@@ -438,6 +509,7 @@ fn process_file(
     let loaded = &cached_model.as_ref().unwrap().1;
     let mut tx = Transcription::new(loaded, &lang, args.beam)
         .map_err(|e| format!("failed to start transcription: {e}"))?;
+    apply_context_biasing(&mut tx, input, args)?;
 
     let mut all_words: Vec<Word> = Vec::new();
     let mut last_report = Instant::now();

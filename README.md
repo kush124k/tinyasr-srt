@@ -49,6 +49,8 @@ tinyasr-srt lecture.mp4 --lang en --model-dir .\models --threads 4
 | `--clean` | Apply speech-band filter (`highpass=f=80,lowpass=f=8000,loudnorm`) |
 | `--overwrite` | Re-generate `.srt` even if it already exists |
 | `--lang <code\|auto>` | Language code (default: auto-detect via TinyLID, fallback `en`) |
+| `--glossary <path>` | Text file of hotwords/names (one per line, `#` comments ignored) for biasing |
+| `--no-context` | Disable automatic hotword biasing from the video filename/title |
 | `--model-dir <dir>` | Cache directory for TinyASR models (default: `%LOCALAPPDATA%\tinyasr-srt\models`) |
 | `--threads <n>` | Worker threads for inference (default: `min(4, cpu count)`) |
 | `--beam <n>` | Beam width for full-context pass (default: `4`, `1` = greedy) |
@@ -59,11 +61,10 @@ tinyasr-srt lecture.mp4 --lang en --model-dir .\models --threads 4
 ```powershell
 winget install Rustlang.Rustup
 winget install Gyan.FFmpeg
-git clone https://github.com/dkaraush/tinyasr.git tinyasr
 cargo build --release
 ```
 
-The binary is built at `target\release\tinyasr-srt.exe`.
+`tinyasr` is fetched automatically as a pinned Cargo git dependency — no manual clone needed. The binary is built at `target\release\tinyasr-srt.exe`.
 
 ## Quick Test (Windows)
 
