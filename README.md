@@ -8,13 +8,20 @@ Built directly on [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (zero-
 
 `tinyasr-srt.exe` is installed to `%LOCALAPPDATA%\tinyasr-srt\bin` (on `PATH`) with a **Desktop shortcut**:
 
-1. **Drag & drop** one or more videos (or a whole folder of videos) onto the **`tinyasr-srt`** Desktop shortcut.
-2. **Double-click** the **`tinyasr-srt`** Desktop shortcut to pick one or more files in the Windows Open File dialog.
-3. **Run from any terminal:**
+1. **Right-click in File Explorer:** Right-click any video, audio file, or folder → **Generate Subtitles (.srt)** *(on Windows 11, click **Show more options** first, or press `Shift+F10`)*
+2. **Drag & drop** one or more videos (or a whole folder of videos) onto the **`tinyasr-srt`** Desktop shortcut.
+3. **Double-click** the **`tinyasr-srt`** Desktop shortcut to pick one or more files in the Windows Open File dialog.
+4. **Run from any terminal:**
    ```powershell
    tinyasr-srt movie.mkv
    tinyasr-srt "C:\Movies\Season 1"
    ```
+
+To install/remove the right-click menu (no admin rights required):
+```powershell
+.\scripts\install-context-menu.ps1
+.\scripts\uninstall-context-menu.ps1
+```
 
 The `.srt` file is saved right next to each video. In batch/folder mode, files that already have a `.srt` are skipped automatically (pass `--overwrite` to redo them).
 

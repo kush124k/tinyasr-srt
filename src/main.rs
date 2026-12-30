@@ -51,6 +51,7 @@ OPTIONS:
   --track <index|lang>      Select audio track by index (e.g. 1) or language (e.g. eng)
   --clean                   Apply speech-band filter: highpass=80, lowpass=8000, loudnorm
   --overwrite               Re-generate .srt even if it already exists
+  --pause                   Wait for Enter before closing (useful for Explorer menu)
   --lang <code|auto>        Language code (default: auto via TinyLID, fallback en)
   --model-dir <dir>         Cache directory for TinyASR models
   --threads <n>             Worker threads for inference (default: min(4, cpu count))
@@ -155,6 +156,7 @@ fn parse_args() -> Result<Args, String> {
             }
             "--clean" => clean = true,
             "--overwrite" => overwrite = true,
+            "--pause" => pause_at_end = true,
             "--lang" => {
                 i += 1;
                 lang = Some(raw.get(i).ok_or("missing value for --lang")?.clone());
