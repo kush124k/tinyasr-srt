@@ -4,6 +4,45 @@ A fast, local, offline CLI tool that generates synchronized `.srt` subtitles fro
 
 Built directly on [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (zero-dependency pure Rust INT4 Zipformer + Silero VAD + TinyLID) and `ffmpeg`.
 
+## How It Works
+
+```mermaid
+flowchart LR
+    subgraph Input["1. Input"]
+        A["Video / Audio / Folder<br/>(Right-click, Drag & Drop, Picker, CLI)"]
+    end
+
+    subgraph Extract["2. Audio Pipe (Zero Video Decode)"]
+        B["ffmpeg -vn<br/>-ac 1 -ar 16000 -f s16le pipe:1<br/>(optional --track / --clean)"]
+    end
+
+    subgraph Prep["3. Language & Context"]
+        C["TinyLID + Silero VAD<br/>(opening ~45s if --lang omitted,<br/>fallback: en)"]
+        D["Context Biasing<br/>filename title / --glossary"]
+        M[("Model Cache<br/>*.tzf + silero_vad.onnx + tinylid.bin<br/>(downloaded once)")]
+    end
+
+    subgraph ASR["4. Offline ASR (tinyasr)"]
+        E["Chunked Full-Context Pass<br/>1s PCM chunks · INT4 Zipformer<br/>Silero VAD + EOU · ~2-3 MiB audio RAM"]
+    end
+
+    subgraph Out["5. SRT Generation"]
+        F["Cue Formatter (src/srt.rs)<br/>gap > 0.6s · max 42 ch/line (2 lines)<br/>max 5.5s · non-overlapping"]
+        G["video.srt<br/>(next to input, or -o path)"]
+    end
+
+    A --> B
+    B -->|"16 kHz mono PCM stream"| C
+    B -->|"16 kHz mono PCM stream"| E
+    A -.->|"stem / glossary"| D
+    M -.-> C
+    M -.-> E
+    C -->|"lang code"| E
+    D -->|"ContextGraph"| E
+    E -->|"word timestamps"| F
+    F --> G
+```
+
 ## Easiest Ways to Use (Windows)
 
 `tinyasr-srt.exe` is installed to `%LOCALAPPDATA%\tinyasr-srt\bin` (on `PATH`) with a **Desktop shortcut**:
