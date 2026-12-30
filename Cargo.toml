@@ -1,0 +1,14 @@
+[package]
+name = "tinyasr-srt"
+version = "0.1.0"
+edition = "2024"
+description = "Local, offline CLI tool that generates synchronized .srt subtitles from video/audio using ffmpeg and tinyasr"
+
+[dependencies]
+tinyasr = { path = "tinyasr" }
+flate2 = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

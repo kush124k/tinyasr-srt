@@ -1,0 +1,5 @@
+/target
+/tinyasr
+*.srt
+*.wav
+*.tmp
